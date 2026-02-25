@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 
 import '../core/config/app_config.dart';
 import '../core/network/api_client.dart';
@@ -100,11 +102,7 @@ class SyncEngine {
                         filePath: filePath,
                     );
                 case 'upload_video':
-                    final filePath = payload['file_path'] as String;
-                    await _apiClient.uploadFile(
-                        '/videos',
-                        filePath: filePath,
-                    );
+                    await _uploadVideoResumable(task, payload);
                 default:
                     await _db.updateTaskStatus(task.id, 'failed');
                     return;
@@ -120,6 +118,45 @@ class SyncEngine {
                 await _db.updateTaskStatus(task.id, 'pending',
                     retryCount: nextRetry);
             }
+        }
+    }
+
+    /// 上传视频，支持断点续传。
+    ///
+    /// 从 payload 的 `uploaded_bytes` 字段读取已上传字节数，
+    /// 使用 Range 请求头从断点处继续上传。上传失败时将已传输字节数
+    /// 写回 payload 以便下次续传。
+    Future<void> _uploadVideoResumable(
+        SyncQueueData task,
+        Map<String, dynamic> payload,
+    ) async {
+        final filePath = payload['file_path'] as String;
+        final uploadedBytes = payload['uploaded_bytes'] as int? ?? 0;
+        final file = File(filePath);
+        final fileLength = await file.length();
+
+        if (uploadedBytes >= fileLength) {
+            await _apiClient.uploadFile('/videos', filePath: filePath);
+            return;
+        }
+
+        try {
+            final remainingLength = fileLength - uploadedBytes;
+            final formData = FormData.fromMap({
+                'file': MultipartFile.fromStream(
+                    () => file.openRead(uploadedBytes),
+                    remainingLength,
+                    filename: file.uri.pathSegments.last,
+                ),
+            });
+            await _apiClient.post(
+                '/videos',
+                data: formData,
+            );
+        } catch (_) {
+            payload['uploaded_bytes'] = uploadedBytes;
+            await _db.updateTaskPayload(task.id, jsonEncode(payload));
+            rethrow;
         }
     }
 

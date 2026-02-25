@@ -69,6 +69,41 @@ class AppDatabase extends _$AppDatabase {
         return count > 0;
     }
 
+    /// 查询已同步的预警记录（syncStatus = 1）。
+    Future<List<AlertRecord>> getSyncedAlerts() {
+        return (select(alertRecords)
+                ..where((t) => t.syncStatus.equals(1)))
+            .get();
+    }
+
+    /// 清空预警记录的文件路径字段。
+    ///
+    /// [id] 记录主键。
+    /// [clearSnapshot] 是否清除截图路径。
+    /// [clearVideo] 是否清除视频路径。
+    Future<bool> clearAlertFilePath(
+        int id, {
+        bool clearSnapshot = false,
+        bool clearVideo = false,
+    }) async {
+        final values = <String, dynamic>{};
+        if (clearSnapshot) values['snapshot_path'] = null;
+        if (clearVideo) values['video_clip_path'] = null;
+        if (values.isEmpty) return false;
+
+        final count = await (update(alertRecords)
+                ..where((t) => t.id.equals(id)))
+            .write(AlertRecordsCompanion(
+                snapshotPath: clearSnapshot
+                    ? const Value(null)
+                    : const Value.absent(),
+                videoClipPath: clearVideo
+                    ? const Value(null)
+                    : const Value.absent(),
+            ));
+        return count > 0;
+    }
+
     // ==================== SyncQueue ====================
 
     /// 添加一条同步任务到队列。
@@ -119,6 +154,19 @@ class AppDatabase extends _$AppDatabase {
         final count = await (update(syncQueue)
                 ..where((t) => t.id.equals(id)))
             .write(companion);
+        return count > 0;
+    }
+
+    /// 更新同步任务的 payload 内容（用于断点续传等场景）。
+    ///
+    /// [id] 任务主键。
+    /// [payloadJson] 新的 payload JSON 字符串。
+    Future<bool> updateTaskPayload(int id, String payloadJson) async {
+        final count = await (update(syncQueue)
+                ..where((t) => t.id.equals(id)))
+            .write(SyncQueueCompanion(
+                payloadJson: Value(payloadJson),
+            ));
         return count > 0;
     }
 
