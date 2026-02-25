@@ -9,10 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai_model.models import AiModel
 from app.ai_model.schemas import (
+    MarketplaceListItem,
     ModelDetailResponse,
+    ModelDownloadResponse,
     ModelListItem,
     ModelListQuery,
     ModelUploadResponse,
+    MyModelListItem,
     ValidationStatusResponse,
 )
 from app.ai_model.tasks import validate_model_task
@@ -160,6 +163,83 @@ def _to_list_item(model: AiModel) -> ModelListItem:
     )
 
 
+async def get_marketplace_models(
+    db: AsyncSession,
+    pagination: PaginationParams,
+) -> PageResult:
+    """查询模型广场列表：公开且审核通过的模型，按下载量倒序。"""
+    stmt = (
+        select(AiModel)
+        .where(AiModel.visibility == 1, AiModel.review_status == 1)
+        .order_by(AiModel.download_count.desc())
+    )
+    page_result = await paginate(db, stmt, pagination)
+    page_result.records = [_to_marketplace_item(m) for m in page_result.records]
+    return page_result
+
+
+async def get_my_models(
+    db: AsyncSession,
+    user_id: int,
+    pagination: PaginationParams,
+) -> PageResult:
+    """查询当前用户上传的模型列表。"""
+    stmt = (
+        select(AiModel)
+        .where(AiModel.uploaded_by == user_id)
+        .order_by(AiModel.created_at.desc())
+    )
+    page_result = await paginate(db, stmt, pagination)
+    page_result.records = [_to_my_model_item(m) for m in page_result.records]
+    return page_result
+
+
+async def review_model(
+    db: AsyncSession,
+    model_id: int,
+    reviewer_id: int,
+    review_status: int,
+    review_message: str | None,
+) -> ModelDetailResponse:
+    """审核模型，更新审核状态及意见。"""
+    model = await _get_model_or_raise(db, model_id)
+    if model.review_status != 0:
+        raise BusinessException(ErrorCode.MODEL_REVIEW_STATUS_INVALID)
+
+    model.review_status = review_status
+    model.reviewed_by = reviewer_id
+    model.review_message = review_message
+    await db.flush()
+    return _to_detail(model)
+
+
+async def get_download_info(
+    db: AsyncSession,
+    model_id: int,
+) -> ModelDownloadResponse:
+    """获取模型 TFLite 文件下载信息，包含预签名 URL。"""
+    model = await _get_model_or_raise(db, model_id)
+    if not model.tflite_file_path:
+        raise BusinessException(ErrorCode.MODEL_TFLITE_NOT_AVAILABLE)
+
+    download_url = get_presigned_url(model.tflite_file_path, expires=3600)
+    return ModelDownloadResponse(
+        download_url=download_url,
+        file_size=model.tflite_file_size or model.file_size,
+        file_md5=model.file_md5,
+    )
+
+
+async def increment_download_count(
+    db: AsyncSession,
+    model_id: int,
+) -> None:
+    """下载计数 +1。"""
+    model = await _get_model_or_raise(db, model_id)
+    model.download_count = model.download_count + 1
+    await db.flush()
+
+
 def _to_detail(
     model: AiModel,
     download_url: str | None = None,
@@ -182,4 +262,40 @@ def _to_detail(
         uploaded_by=str(model.uploaded_by),
         created_at=model.created_at,
         download_url=download_url,
+    )
+
+
+def _to_marketplace_item(model: AiModel) -> MarketplaceListItem:
+    """将 AiModel 转换为模型广场列表项。"""
+    labels = None
+    if isinstance(model.supported_labels, dict):
+        labels = model.supported_labels
+    return MarketplaceListItem(
+        id=str(model.id),
+        name=model.name,
+        version=model.version,
+        description=model.description,
+        supported_labels=labels,
+        file_size=model.file_size,
+        tflite_file_size=model.tflite_file_size,
+        download_count=model.download_count,
+        uploaded_by=str(model.uploaded_by),
+        created_at=model.created_at,
+    )
+
+
+def _to_my_model_item(model: AiModel) -> MyModelListItem:
+    """将 AiModel 转换为我的模型列表项。"""
+    return MyModelListItem(
+        id=str(model.id),
+        name=model.name,
+        version=model.version,
+        format=model.format,
+        status=model.status,
+        visibility=model.visibility,
+        review_status=model.review_status,
+        review_message=model.review_message,
+        file_size=model.file_size,
+        download_count=model.download_count,
+        created_at=model.created_at,
     )

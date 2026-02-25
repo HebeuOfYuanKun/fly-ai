@@ -102,6 +102,8 @@ class ErrorCode(Enum):
     MODEL_DEPLOY_FAILED = (80003, "模型部署失败")
     MODEL_FORMAT_UNSUPPORTED = (80004, "不支持的模型格式")
     MODEL_QUOTA_EXCEEDED = (80005, "模型数量已达上限")
+    MODEL_REVIEW_STATUS_INVALID = (80006, "模型审核状态不允许此操作")
+    MODEL_TFLITE_NOT_AVAILABLE = (80007, "模型 TFLite 文件不可用")
 
     # ── 通知 90xxx ──
     NOTIFICATION_SEND_FAILED = (90001, "通知发送失败")

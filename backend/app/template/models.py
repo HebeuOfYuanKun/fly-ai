@@ -27,6 +27,9 @@ class DetectionTemplate(Base):
     deleted: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False, comment="0=未删除, 1=已删除"
     )
+    model_id: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True, comment="关联的 AI 模型 ID"
+    )
 
 
 class TemplateTarget(Base):
