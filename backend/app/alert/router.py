@@ -4,12 +4,14 @@ import datetime
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alert.models import AlertRecord
 from app.alert.schemas import (
+    AlertBatchRequest,
+    AlertBatchResponse,
     AlertExportQuery,
     AlertListQuery,
     AlertSyncRequest,
@@ -139,3 +141,61 @@ async def sync_alerts(
         synced_count += 1
     await db.flush()
     return Result.success(data={"synced_count": synced_count})
+
+
+@router.post("/batch", summary="批量上报预警记录")
+async def batch_create_alerts(
+    request: AlertBatchRequest,
+    db: AsyncSession = Depends(get_db),
+    _: dict[str, Any] = Depends(get_current_user),
+) -> Result:
+    """移动端批量上报预警记录（不含媒体文件）。"""
+    data = await alert_service.batch_create_alerts(request.alerts, db)
+    return Result.success(data=data)
+
+
+@router.put("/upload/snapshot/{alert_id}", summary="上传预警截图")
+async def upload_snapshot(
+    alert_id: int,
+    file: UploadFile,
+    db: AsyncSession = Depends(get_db),
+    _: dict[str, Any] = Depends(get_current_user),
+) -> Result:
+    """上传预警截图到 MinIO 并更新记录。"""
+    from app.core.minio_client import upload_file as minio_upload
+
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    ext = _safe_extension(file.filename, fallback=".jpg")
+    object_name = f"alerts/snapshots/{alert_id}_{timestamp}{ext}"
+
+    content = await file.read()
+    minio_upload(object_name, content, content_type=file.content_type or "image/jpeg")
+    await alert_service.update_alert_media(db, alert_id, "snapshot_url", object_name)
+    return Result.success(data={"snapshot_url": object_name})
+
+
+@router.put("/upload/video-clip/{alert_id}", summary="上传预警视频")
+async def upload_video_clip(
+    alert_id: int,
+    file: UploadFile,
+    db: AsyncSession = Depends(get_db),
+    _: dict[str, Any] = Depends(get_current_user),
+) -> Result:
+    """上传预警视频片段到 MinIO 并更新记录。"""
+    from app.core.minio_client import upload_file as minio_upload
+
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    ext = _safe_extension(file.filename, fallback=".mp4")
+    object_name = f"alerts/videos/{alert_id}_{timestamp}{ext}"
+
+    content = await file.read()
+    minio_upload(object_name, content, content_type=file.content_type or "video/mp4")
+    await alert_service.update_alert_media(db, alert_id, "video_clip_url", object_name)
+    return Result.success(data={"video_clip_url": object_name})
+
+
+def _safe_extension(filename: str | None, fallback: str = "") -> str:
+    """从文件名提取扩展名，无法提取时返回 fallback。"""
+    if filename and "." in filename:
+        return "." + filename.rsplit(".", 1)[-1].lower()
+    return fallback

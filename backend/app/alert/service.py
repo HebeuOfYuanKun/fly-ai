@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.alert.models import AlertRecord
 from app.alert.schemas import (
+    AlertBatchItem,
+    AlertBatchResponse,
     AlertDetailResponse,
     AlertExportQuery,
     AlertListQuery,
@@ -22,7 +24,7 @@ from app.common.error_codes import ErrorCode
 from app.common.exceptions import BusinessException
 from app.common.pagination import PaginationParams, paginate
 from app.common.response import PageResult
-from app.core.minio_client import get_presigned_url
+from app.core.minio_client import get_presigned_url, upload_file
 from app.device.models import Device
 
 logger = logging.getLogger(__name__)
@@ -76,6 +78,76 @@ def _record_to_response(
         alert_time=record.alert_time,
         created_at=record.created_at,
     )
+
+
+async def batch_create_alerts(
+    alerts: list[AlertBatchItem],
+    db: AsyncSession,
+) -> AlertBatchResponse:
+    """批量创建预警记录。
+
+    Args:
+        alerts: 预警数据列表。
+        db: 异步数据库会话。
+
+    Returns:
+        包含成功/失败计数和已创建 ID 的响应。
+    """
+    created_ids: list[str] = []
+    failed_count = 0
+    for item in alerts:
+        try:
+            record = AlertRecord(
+                device_id=item.device_id,
+                mission_id=item.mission_id,
+                alert_type=item.alert_type,
+                alert_level=item.alert_level,
+                confidence=item.confidence,
+                latitude=item.latitude,
+                longitude=item.longitude,
+                altitude=item.altitude,
+                alert_time=item.alert_time,
+                synced=1,
+            )
+            db.add(record)
+            await db.flush()
+            created_ids.append(str(record.id))
+        except Exception:
+            failed_count += 1
+            logger.exception("创建预警记录失败: device_id=%s", item.device_id)
+
+    return AlertBatchResponse(
+        success_count=len(created_ids),
+        failed_count=failed_count,
+        created_ids=created_ids,
+    )
+
+
+async def update_alert_media(
+    db: AsyncSession,
+    alert_id: int,
+    field: str,
+    object_name: str,
+) -> None:
+    """更新预警记录的媒体文件路径。
+
+    Args:
+        db: 异步数据库会话。
+        alert_id: 预警记录 ID。
+        field: 更新字段名（snapshot_url 或 video_clip_url）。
+        object_name: MinIO 中的对象路径。
+    """
+    stmt = select(AlertRecord).where(AlertRecord.id == alert_id)
+    result = await db.execute(stmt)
+    record = result.scalar_one_or_none()
+    if record is None:
+        raise BusinessException(ErrorCode.ALERT_NOT_FOUND)
+
+    if field == "snapshot_url":
+        record.snapshot_url = object_name
+    elif field == "video_clip_url":
+        record.video_clip_url = object_name
+    await db.flush()
 
 
 async def list_alerts(
