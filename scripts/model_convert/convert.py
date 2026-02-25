@@ -24,22 +24,29 @@ def convert_model(source: str, fmt: str, imgsz: int, data: str | None) -> Path:
 
     Returns:
         转换后的 TFLite 文件路径
-    """
-    model = YOLO(source)
 
+    Raises:
+        FileNotFoundError: 源模型或校准数据集配置不存在
+        ValueError: INT8 量化缺少 --data 参数
+    """
+    source_path = Path(source)
+    if not source_path.exists():
+        raise FileNotFoundError(f"源模型文件不存在: {source}")
+
+    model = YOLO(source)
     export_args = {"format": "tflite", "imgsz": imgsz}
 
     if fmt == "fp16":
         export_args["half"] = True
     elif fmt == "int8":
         if not data:
-            print("ERROR: INT8 量化需要 --data 参数指定校准数据集", file=sys.stderr)
-            sys.exit(1)
+            raise ValueError("INT8 量化需要 --data 参数指定校准数据集")
+        if not Path(data).exists():
+            raise FileNotFoundError(f"校准数据集配置不存在: {data}")
         export_args["int8"] = True
         export_args["data"] = data
 
     result = model.export(**export_args)
-    print(f"转换完成: {result}")
     return Path(result)
 
 
@@ -51,7 +58,15 @@ def main():
     parser.add_argument("--data", help="INT8 校准数据集路径 (dataset.yaml)")
 
     args = parser.parse_args()
-    convert_model(args.source, args.format, args.imgsz, args.data)
+    try:
+        result = convert_model(args.source, args.format, args.imgsz, args.data)
+        print(f"转换完成: {result}")
+    except (ValueError, FileNotFoundError) as e:
+        print(f"ERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    except Exception as e:
+        print(f"ERROR: 转换失败 - {e}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
