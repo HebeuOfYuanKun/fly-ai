@@ -1,0 +1,35 @@
+# fly-ai Development Guidelines
+
+Auto-generated from all feature plans. Last updated: 2026-02-24
+
+## Active Technologies
+- Python 3.11 (后端统一) / TypeScript (前端 Electron + Vue 3) + FastAPI, SQLAlchemy, Ultralytics YOLOv8, ONNX Runtime, OpenCV, Electron, Vue 3, Element Plus, ZLMediaKi (001-drone-ai-platform)
+- MySQL 8.0 (业务数据), Redis 7.0 (缓存/会话), MinIO (视频/图片/模型文件对象存储) (001-drone-ai-platform)
+- Python 3.11 (后端统一) / TypeScript (前端 Electron + Capacitor + Vue 3) + FastAPI, SQLAlchemy, Ultralytics YOLOv8, ONNX Runtime, OpenCV, Electron, Capacitor, Vue 3, Element Plus, ZLMediaKi (001-drone-ai-platform)
+
+- Java 17 (后端服务) / Python 3.11 (AI 检测服务) / TypeScript (前端) + Spring Boot 3.2, MyBatis Plus, uni-app (Vue 3), Vue 3 + Element Plus (管理后台), Ultralytics YOLOv8, ZLMediaKi (001-drone-ai-platform)
+
+## Project Structure
+
+```text
+backend/
+frontend/
+tests/
+```
+
+## Commands
+
+cd src [ONLY COMMANDS FOR ACTIVE TECHNOLOGIES][ONLY COMMANDS FOR ACTIVE TECHNOLOGIES] pytest [ONLY COMMANDS FOR ACTIVE TECHNOLOGIES][ONLY COMMANDS FOR ACTIVE TECHNOLOGIES] ruff check .
+
+## Code Style
+
+Java 17 (后端服务) / Python 3.11 (AI 检测服务) / TypeScript (前端): Follow standard conventions
+
+## Recent Changes
+- 001-drone-ai-platform: Added Python 3.11 (后端统一) / TypeScript (前端 Electron + Capacitor + Vue 3) + FastAPI, SQLAlchemy, Ultralytics YOLOv8, ONNX Runtime, OpenCV, Electron, Capacitor, Vue 3, Element Plus, ZLMediaKi
+- 001-drone-ai-platform: Added Python 3.11 (后端统一) / TypeScript (前端 Electron + Vue 3) + FastAPI, SQLAlchemy, Ultralytics YOLOv8, ONNX Runtime, OpenCV, Electron, Vue 3, Element Plus, ZLMediaKi
+
+- 001-drone-ai-platform: Added Java 17 (后端服务) / Python 3.11 (AI 检测服务) / TypeScript (前端) + Spring Boot 3.2, MyBatis Plus, uni-app (Vue 3), Vue 3 + Element Plus (管理后台), Ultralytics YOLOv8, ZLMediaKi
+
+<!-- MANUAL ADDITIONS START -->
+<!-- MANUAL ADDITIONS END -->

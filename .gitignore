@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+*.egg
+.pytest_cache/
+htmlcov/
+.coverage
+*.prof
+
+# Node.js / Frontend
+node_modules/
+dist/
+build/
+*.log
+.nuxt/
+.output/
+
+# Electron
+out/
+release/
+
+# Capacitor
+client/android/.gradle/
+client/android/app/build/
+client/ios/App/Pods/
+client/ios/DerivedData/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+*.bak
+
+# OS
+.DS_Store
+Thumbs.db
+
+# MinIO data
+minio-data/
+
+# AI models (large files)
+*.pt
+*.onnx
+*.engine
+!backend/app/detection/.gitkeep
+
+# Media server data
+media-server/data/
+
+# Logs
+logs/
+*.log

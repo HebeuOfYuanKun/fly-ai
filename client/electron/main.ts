@@ -1,22 +1,51 @@
 import { app, BrowserWindow } from 'electron'
 import { join } from 'path'
+import './ipc/screenshot'
+import './ipc/notification'
+
+let mainWindow: BrowserWindow | null = null
 
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 1200,
+  mainWindow = new BrowserWindow({
+    width: 1280,
     height: 800,
+    minWidth: 1024,
+    minHeight: 680,
     webPreferences: {
-      nodeIntegration: false,
+      preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
+      nodeIntegration: false,
     },
+    title: 'Fly AI',
   })
-  if (process.env.NODE_ENV === 'development') {
-    win.loadURL('http://localhost:5173')
-    win.webContents.openDevTools()
+
+  if (process.env.ELECTRON_RENDERER_URL) {
+    mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
   } else {
-    win.loadFile(join(__dirname, '../dist/index.html'))
+    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
   }
+
+  mainWindow.on('close', (event) => {
+    event.preventDefault()
+    mainWindow?.hide()
+  })
 }
 
-app.whenReady().then(createWindow)
-app.on('window-all-closed', () => app.quit())
+function createTray() {}
+
+app.whenReady().then(() => {
+  createWindow()
+  createTray()
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('activate', () => {
+  if (mainWindow) {
+    mainWindow.show()
+  } else {
+    createWindow()
+  }
+})
