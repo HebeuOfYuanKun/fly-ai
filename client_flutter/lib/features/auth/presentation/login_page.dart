@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../data/auth_repository.dart';
+import '../../../core/providers.dart';
 
 /// 登录页面。
 ///
-/// 提供用户名/密码表单，调用 [AuthRepository] 完成登录，
+/// 提供用户名/密码表单，通过 Riverpod 获取 [AuthRepository] 完成登录，
 /// 成功后导航到首页。
-class LoginPage extends StatefulWidget {
-    final AuthRepository? authRepository;
-
-    /// 创建登录页面。
-    ///
-    /// [authRepository] 认证仓库，为 null 时使用演示模式。
-    const LoginPage({super.key, this.authRepository});
+class LoginPage extends ConsumerStatefulWidget {
+    const LoginPage({super.key});
 
     @override
-    State<LoginPage> createState() => _LoginPageState();
+    ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
     final _formKey = GlobalKey<FormState>();
     final _usernameController = TextEditingController();
     final _passwordController = TextEditingController();
@@ -39,12 +35,11 @@ class _LoginPageState extends State<LoginPage> {
         setState(() => _isLoading = true);
 
         try {
-            if (widget.authRepository != null) {
-                await widget.authRepository!.login(
-                    _usernameController.text.trim(),
-                    _passwordController.text,
-                );
-            }
+            final authRepo = ref.read(authRepositoryProvider);
+            await authRepo.login(
+                _usernameController.text.trim(),
+                _passwordController.text,
+            );
             if (mounted) {
                 context.go('/home');
             }

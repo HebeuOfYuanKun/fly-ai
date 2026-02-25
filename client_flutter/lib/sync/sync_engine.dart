@@ -46,6 +46,7 @@ class SyncEngine {
 
     Timer? _timer;
     StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+    bool _isSyncing = false;
 
     /// 创建同步引擎。
     ///
@@ -82,10 +83,18 @@ class SyncEngine {
     }
 
     /// 立即执行一次同步，处理队列中所有待发送任务。
+    ///
+    /// 内部使用 [_isSyncing] 防止并发调用导致重复上传。
     Future<void> syncNow() async {
-        final tasks = await _db.getPendingTasks();
-        for (final task in tasks) {
-            await _processTask(task);
+        if (_isSyncing) return;
+        _isSyncing = true;
+        try {
+            final tasks = await _db.getPendingTasks();
+            for (final task in tasks) {
+                await _processTask(task);
+            }
+        } finally {
+            _isSyncing = false;
         }
     }
 

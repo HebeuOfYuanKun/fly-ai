@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../network/auth_interceptor.dart';
 import '../../features/alert/presentation/alert_list_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/detection/presentation/detection_page.dart';
@@ -24,10 +25,18 @@ final _shellNavigatorKey = GlobalKey<NavigatorState>();
 ///
 /// 使用 ShellRoute 实现底部导航栏页面（首页/设备/预警/我的），
 /// 其余页面作为独立路由不含底部导航栏。
-GoRouter createRouter() {
+/// [tokenStorage] 用于判断登录状态，实现路由认证守卫。
+GoRouter createRouter(TokenStorage tokenStorage) {
     return GoRouter(
         navigatorKey: _rootNavigatorKey,
         initialLocation: '/login',
+        redirect: (context, state) {
+            final isLoggedIn = tokenStorage.hasToken;
+            final isLoginRoute = state.uri.path == '/login';
+            if (!isLoggedIn && !isLoginRoute) return '/login';
+            if (isLoggedIn && isLoginRoute) return '/home';
+            return null;
+        },
         routes: [
             GoRoute(
                 path: '/login',

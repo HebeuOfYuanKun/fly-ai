@@ -1,20 +1,32 @@
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// JWT Token 内存存储。
+/// JWT Token 持久化存储。
+///
+/// 使用 [SharedPreferences] 将 Token 持久化到本地，App 重启后无需重新登录。
 class TokenStorage {
-    String? _accessToken;
+    static const _tokenKey = 'access_token';
+    final SharedPreferences _prefs;
+
+    /// 创建 Token 存储。
+    ///
+    /// [prefs] SharedPreferences 实例。
+    TokenStorage(this._prefs);
 
     /// 当前 Access Token，未设置时为 null。
-    String? get accessToken => _accessToken;
+    String? get accessToken => _prefs.getString(_tokenKey);
 
     /// 是否持有有效 Token。
-    bool get hasToken => _accessToken != null && _accessToken!.isNotEmpty;
+    bool get hasToken {
+        final token = accessToken;
+        return token != null && token.isNotEmpty;
+    }
 
     /// 保存 Token。
-    void setToken(String token) => _accessToken = token;
+    Future<void> setToken(String token) => _prefs.setString(_tokenKey, token);
 
     /// 清除 Token。
-    void clear() => _accessToken = null;
+    Future<void> clear() => _prefs.remove(_tokenKey);
 }
 
 /// Dio JWT 认证拦截器。

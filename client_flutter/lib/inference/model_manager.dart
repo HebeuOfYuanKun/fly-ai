@@ -77,20 +77,23 @@ class ModelManifestEntry {
 /// 负责 TFLite 模型文件的下载、MD5 校验、本地缓存和删除。
 class ModelManager {
     final Dio _dio;
+    String? _cachedModelsDir;
 
     /// 创建模型管理器。
     ///
     /// [dio] 用于下载模型文件的 Dio 实例。
     ModelManager(this._dio);
 
-    /// 获取模型存储目录路径，目录不存在时自动创建。
+    /// 获取模型存储目录路径，首次调用后缓存结果，目录不存在时自动创建。
     Future<String> get modelsDir async {
+        if (_cachedModelsDir != null) return _cachedModelsDir!;
         final appDir = await getApplicationDocumentsDirectory();
         final dir = Directory(p.join(appDir.path, 'models'));
         if (!await dir.exists()) {
             await dir.create(recursive: true);
         }
-        return dir.path;
+        _cachedModelsDir = dir.path;
+        return _cachedModelsDir!;
     }
 
     /// 检查指定模型是否已下载到本地。

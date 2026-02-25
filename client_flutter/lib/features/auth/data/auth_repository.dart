@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/auth_interceptor.dart';
 
 /// 认证仓库。
@@ -27,6 +28,7 @@ class AuthRepository {
     /// [username] 用户名。
     /// [password] 密码。
     /// 成功后 Token 自动保存到 [TokenStorage]。
+    /// 若服务端返回格式异常则抛出 [ApiException]。
     Future<void> login(String username, String password) async {
         final response = await _apiClient.post<Map<String, dynamic>>(
             '/auth/login',
@@ -35,12 +37,13 @@ class AuthRepository {
                 'password': password,
             },
         );
-        final accessToken = response.data!['access_token'] as String;
-        _tokenStorage.setToken(accessToken);
+        final data = response.data;
+        if (data == null || data['access_token'] is! String) {
+            throw const ApiException(message: '登录响应格式异常');
+        }
+        await _tokenStorage.setToken(data['access_token'] as String);
     }
 
     /// 登出，清除本地 Token。
-    void logout() {
-        _tokenStorage.clear();
-    }
+    Future<void> logout() => _tokenStorage.clear();
 }
