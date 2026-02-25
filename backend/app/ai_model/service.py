@@ -107,15 +107,7 @@ async def activate_model(db: AsyncSession, model_id: int) -> ModelDetailResponse
     model = await _get_model_or_raise(db, model_id)
     model.status = 1
     await db.flush()
-
-    try:
-        from app.detection.model_manager import model_manager
-        presigned = get_presigned_url(model.file_path, expires=600)
-        labels = model.supported_labels if isinstance(model.supported_labels, list) else None
-        model_manager.load(presigned, str(model.id), labels)
-    except Exception:
-        logger.warning("模型热加载失败（非阻塞）: model_id=%d", model_id)
-
+    # 模型热加载已移除——推理迁移至移动端（Flutter + TFLite）
     return _to_detail(model)
 
 
