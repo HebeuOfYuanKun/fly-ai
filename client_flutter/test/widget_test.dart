@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:client_flutter/main.dart';
+import 'package:client_flutter/app.dart';
 
 void main() {
-    testWidgets('App smoke test', (WidgetTester tester) async {
+    testWidgets('应用冒烟测试', (WidgetTester tester) async {
         await tester.pumpWidget(const FlyAiApp());
+        await tester.pumpAndSettle();
 
-        expect(find.text('实时检测 Demo'), findsOneWidget);
-        expect(find.text('性能 Benchmark'), findsOneWidget);
+        expect(find.text('登录'), findsWidgets);
     });
 }
