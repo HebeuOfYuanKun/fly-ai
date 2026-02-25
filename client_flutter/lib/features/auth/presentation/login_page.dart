@@ -1,14 +1,190 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
-/// 登录页面占位。
-class LoginPage extends StatelessWidget {
-    const LoginPage({super.key});
+import '../data/auth_repository.dart';
+
+/// 登录页面。
+///
+/// 提供用户名/密码表单，调用 [AuthRepository] 完成登录，
+/// 成功后导航到首页。
+class LoginPage extends StatefulWidget {
+    final AuthRepository? authRepository;
+
+    /// 创建登录页面。
+    ///
+    /// [authRepository] 认证仓库，为 null 时使用演示模式。
+    const LoginPage({super.key, this.authRepository});
+
+    @override
+    State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+    final _formKey = GlobalKey<FormState>();
+    final _usernameController = TextEditingController();
+    final _passwordController = TextEditingController();
+    bool _isLoading = false;
+    bool _obscurePassword = true;
+
+    @override
+    void dispose() {
+        _usernameController.dispose();
+        _passwordController.dispose();
+        super.dispose();
+    }
+
+    Future<void> _handleLogin() async {
+        if (!_formKey.currentState!.validate()) return;
+
+        setState(() => _isLoading = true);
+
+        try {
+            if (widget.authRepository != null) {
+                await widget.authRepository!.login(
+                    _usernameController.text.trim(),
+                    _passwordController.text,
+                );
+            }
+            if (mounted) {
+                context.go('/home');
+            }
+        } catch (e) {
+            if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                        content: Text('登录失败：$e'),
+                        backgroundColor: Colors.red,
+                    ),
+                );
+            }
+        } finally {
+            if (mounted) {
+                setState(() => _isLoading = false);
+            }
+        }
+    }
 
     @override
     Widget build(BuildContext context) {
+        final theme = Theme.of(context);
+
         return Scaffold(
-            appBar: AppBar(title: const Text('登录')),
-            body: const Center(child: Text('登录页面')),
+            body: SafeArea(
+                child: Center(
+                    child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Form(
+                            key: _formKey,
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                    Icon(
+                                        Icons.flight,
+                                        size: 80,
+                                        color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Text(
+                                        'FlyAI',
+                                        style: theme.textTheme.headlineMedium
+                                            ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color:
+                                                theme.colorScheme.primary,
+                                        ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        '智能害虫检测系统',
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                        ),
+                                    ),
+                                    const SizedBox(height: 48),
+                                    TextFormField(
+                                        controller: _usernameController,
+                                        decoration: const InputDecoration(
+                                            labelText: '用户名',
+                                            prefixIcon: Icon(Icons.person),
+                                            border: OutlineInputBorder(),
+                                        ),
+                                        textInputAction: TextInputAction.next,
+                                        validator: (value) {
+                                            if (value == null ||
+                                                value.trim().isEmpty) {
+                                                return '请输入用户名';
+                                            }
+                                            return null;
+                                        },
+                                    ),
+                                    const SizedBox(height: 16),
+                                    TextFormField(
+                                        controller: _passwordController,
+                                        obscureText: _obscurePassword,
+                                        decoration: InputDecoration(
+                                            labelText: '密码',
+                                            prefixIcon:
+                                                const Icon(Icons.lock),
+                                            border:
+                                                const OutlineInputBorder(),
+                                            suffixIcon: IconButton(
+                                                icon: Icon(
+                                                    _obscurePassword
+                                                        ? Icons.visibility_off
+                                                        : Icons.visibility,
+                                                ),
+                                                onPressed: () {
+                                                    setState(() {
+                                                        _obscurePassword =
+                                                            !_obscurePassword;
+                                                    });
+                                                },
+                                            ),
+                                        ),
+                                        textInputAction: TextInputAction.done,
+                                        onFieldSubmitted: (_) =>
+                                            _handleLogin(),
+                                        validator: (value) {
+                                            if (value == null ||
+                                                value.isEmpty) {
+                                                return '请输入密码';
+                                            }
+                                            return null;
+                                        },
+                                    ),
+                                    const SizedBox(height: 32),
+                                    SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: FilledButton(
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _handleLogin,
+                                            child: _isLoading
+                                                ? const SizedBox(
+                                                    width: 24,
+                                                    height: 24,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Colors.white,
+                                                    ),
+                                                )
+                                                : const Text(
+                                                    '登录',
+                                                    style: TextStyle(
+                                                        fontSize: 16),
+                                                ),
+                                        ),
+                                    ),
+                                ],
+                            ),
+                        ),
+                    ),
+                ),
+            ),
         );
     }
 }
