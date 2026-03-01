@@ -80,7 +80,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                     const SizedBox(height: 16),
                                     Text(
-                                        'FlyAI',
+                                        'AI检测系统',
                                         style: theme.textTheme.headlineMedium
                                             ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -90,7 +90,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                        '智能害虫检测系统',
+                                        '智能目标检测与预警平台',
                                         style: theme.textTheme.bodyMedium
                                             ?.copyWith(
                                             color: theme
@@ -101,15 +101,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     TextFormField(
                                         controller: _usernameController,
                                         decoration: const InputDecoration(
-                                            labelText: '用户名',
-                                            prefixIcon: Icon(Icons.person),
+                                            labelText: '邮箱',
+                                            prefixIcon: Icon(Icons.email),
                                             border: OutlineInputBorder(),
                                         ),
+                                        keyboardType:
+                                            TextInputType.emailAddress,
                                         textInputAction: TextInputAction.next,
                                         validator: (value) {
                                             if (value == null ||
                                                 value.trim().isEmpty) {
-                                                return '请输入用户名';
+                                                return '请输入邮箱';
                                             }
                                             return null;
                                         },

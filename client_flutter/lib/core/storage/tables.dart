@@ -47,16 +47,15 @@ class DetectionTemplates extends Table {
 
 /// 设备表。
 ///
-/// 存储无人机或其他端侧设备的基本信息及状态。
+/// 存储无人机、摄像头等端侧设备的基本信息、视频来源及状态。
 class Devices extends Table {
-    IntColumn get id => integer()();
+    IntColumn get id => integer().autoIncrement()();
     TextColumn get name => text().withLength(max: 100)();
     TextColumn get deviceType => text().withLength(max: 20)();
+    /// 视频来源：'local' 表示本地摄像头，其他为流媒体 URL（RTSP/RTMP 等）。
+    TextColumn get source => text().withDefault(const Constant('local'))();
     IntColumn get status => integer().withDefault(const Constant(1))();
     DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
-
-    @override
-    Set<Column> get primaryKey => {id};
 }
 
 /// 模型清单表。

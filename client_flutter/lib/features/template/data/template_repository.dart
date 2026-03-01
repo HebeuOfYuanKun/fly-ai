@@ -31,7 +31,7 @@ class TemplateRepository {
     Future<void> syncTemplates() async {
         try {
             final response = await _apiClient.get<Map<String, dynamic>>(
-                '/detection-templates',
+                '/templates',
             );
             final data = response.data;
             if (data != null && data['items'] is List) {

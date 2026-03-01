@@ -30,7 +30,80 @@ class AppDatabase extends _$AppDatabase {
     AppDatabase.forTesting(super.e);
 
     @override
-    int get schemaVersion => 1;
+    int get schemaVersion => 2;
+
+    @override
+    MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+            await m.createAll();
+            await _insertDefaultDevices();
+        },
+        onUpgrade: (m, from, to) async {
+            if (from < 2) {
+                await m.addColumn(devices, devices.source);
+                await _insertDefaultDevices();
+            }
+        },
+    );
+
+    /// 首次启动插入默认本地摄像头设备。
+    Future<void> _insertDefaultDevices() async {
+        await into(devices).insert(DevicesCompanion.insert(
+            name: '本地摄像头',
+            deviceType: 'camera',
+            source: const Value('local'),
+            status: const Value(1),
+        ));
+    }
+
+    // ==================== Devices ====================
+
+    /// 插入设备。
+    ///
+    /// [device] 设备数据。
+    /// 返回新记录的自增 ID。
+    Future<int> insertDevice(DevicesCompanion device) {
+        return into(devices).insert(device);
+    }
+
+    /// 查询所有设备，按更新时间倒序。
+    Future<List<Device>> getAllDevices() {
+        return (select(devices)
+                ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+            .get();
+    }
+
+    /// 查询在线设备（status = 1）。
+    Future<List<Device>> getOnlineDevices() {
+        return (select(devices)
+                ..where((t) => t.status.equals(1))
+                ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+            .get();
+    }
+
+    /// 更新设备状态。
+    ///
+    /// [id] 设备主键。
+    /// [status] 目标状态：0=离线, 1=在线。
+    Future<bool> updateDeviceStatus(int id, int status) async {
+        final count = await (update(devices)
+                ..where((t) => t.id.equals(id)))
+            .write(DevicesCompanion(
+                status: Value(status),
+                updatedAt: Value(DateTime.now()),
+            ));
+        return count > 0;
+    }
+
+    /// 删除设备。
+    ///
+    /// [id] 设备主键。
+    Future<bool> deleteDevice(int id) async {
+        final count = await (delete(devices)
+                ..where((t) => t.id.equals(id)))
+            .go();
+        return count > 0;
+    }
 
     // ==================== AlertRecords ====================
 

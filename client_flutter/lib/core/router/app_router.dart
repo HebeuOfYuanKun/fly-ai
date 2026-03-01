@@ -66,7 +66,17 @@ GoRouter createRouter(TokenStorage tokenStorage) {
             ),
             GoRoute(
                 path: '/detection',
-                builder: (_, __) => const DetectionPage(),
+                builder: (_, state) {
+                    final deviceId = int.tryParse(
+                        state.uri.queryParameters['deviceId'] ?? '',
+                    );
+                    final deviceName =
+                        state.uri.queryParameters['deviceName'];
+                    return DetectionPage(
+                        preselectedDeviceId: deviceId,
+                        preselectedDeviceName: deviceName,
+                    );
+                },
             ),
             GoRoute(
                 path: '/marketplace',

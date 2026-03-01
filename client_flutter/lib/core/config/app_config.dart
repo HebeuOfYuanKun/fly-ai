@@ -3,11 +3,11 @@ class AppConfig {
     /// 应用名称
     static const String appName = 'FlyAI';
 
-    /// 生产环境 API 地址
-    static const String apiBaseUrl = 'https://api.flyai.com/api/v1';
-
-    /// 开发环境 API 地址
-    static const String devApiBaseUrl = 'http://localhost:8000/api/v1';
+    /// API 地址，通过 --dart-define=API_BASE_URL=... 覆盖，默认使用本地开发地址。
+    static const String apiBaseUrl = String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'http://localhost:8000/api/v1',
+    );
 
     /// 数据同步间隔（秒）
     static const int syncIntervalSeconds = 30;

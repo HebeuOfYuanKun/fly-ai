@@ -13,7 +13,7 @@ class HomePage extends StatelessWidget {
         final colorScheme = Theme.of(context).colorScheme;
 
         return Scaffold(
-            appBar: AppBar(title: const Text('FlyAI')),
+            appBar: AppBar(title: const Text('AI检测系统')),
             body: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -167,7 +167,7 @@ class HomePage extends StatelessWidget {
                             ),
                             child: InkWell(
                                 borderRadius: BorderRadius.circular(16),
-                                onTap: () => context.go(action.route),
+                                onTap: () => context.push(action.route),
                                 child: Column(
                                     mainAxisAlignment:
                                         MainAxisAlignment.center,

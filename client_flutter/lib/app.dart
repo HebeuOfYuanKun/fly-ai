@@ -15,7 +15,7 @@ class FlyAiApp extends ConsumerWidget {
     Widget build(BuildContext context, WidgetRef ref) {
         final router = ref.watch(routerProvider);
         return MaterialApp.router(
-            title: 'FlyAI',
+            title: 'AI检测系统',
             theme: AppTheme.light,
             darkTheme: AppTheme.dark,
             routerConfig: router,

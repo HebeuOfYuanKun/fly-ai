@@ -66,6 +66,21 @@ class ApiClient {
         }
     }
 
+    /// 发送 PUT 请求。
+    ///
+    /// [path] 请求路径。
+    /// [data] 请求体数据。
+    Future<Response<T>> put<T>(
+        String path, {
+        Object? data,
+    }) async {
+        try {
+            return await _dio.put<T>(path, data: data);
+        } on DioException catch (e) {
+            throw _handleError(e);
+        }
+    }
+
     /// 上传文件。
     ///
     /// [path] 上传路径。

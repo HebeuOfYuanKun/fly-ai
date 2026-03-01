@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 /// 设备详情页面。
@@ -132,15 +133,16 @@ class DeviceDetailPage extends StatelessWidget {
                         ),
                         const Spacer(),
                         FilledButton.icon(
-                            onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content: Text('检测功能开发中…'),
-                                    ),
-                                );
-                            },
+                            onPressed: isOnline
+                                ? () => context.push(
+                                    '/detection?deviceId=$id'
+                                    '&deviceName=${Uri.encodeComponent(name)}',
+                                )
+                                : null,
                             icon: const Icon(Icons.play_arrow),
-                            label: const Text('开始检测'),
+                            label: Text(
+                                isOnline ? '开始检测' : '设备离线',
+                            ),
                         ),
                     ],
                 ),

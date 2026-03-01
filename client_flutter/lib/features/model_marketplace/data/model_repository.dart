@@ -47,7 +47,7 @@ class ModelMarketplaceRepository {
     Future<List<Map<String, dynamic>>> getMyModels({int page = 1}) async {
         try {
             final response = await _apiClient.get<Map<String, dynamic>>(
-                '/models/mine',
+                '/models/my',
                 queryParameters: {'page': page},
             );
             final data = response.data;

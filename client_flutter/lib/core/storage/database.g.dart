@@ -1474,8 +1474,12 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     'id',
     aliasedName,
     false,
+    hasAutoIncrement: true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -1498,6 +1502,16 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 20),
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('local'),
   );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
@@ -1526,6 +1540,7 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     id,
     name,
     deviceType,
+    source,
     status,
     updatedAt,
   ];
@@ -1560,6 +1575,12 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
     } else if (isInserting) {
       context.missing(_deviceTypeMeta);
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
     if (data.containsKey('status')) {
       context.handle(
         _statusMeta,
@@ -1593,6 +1614,10 @@ class $DevicesTable extends Devices with TableInfo<$DevicesTable, Device> {
         DriftSqlType.string,
         data['${effectivePrefix}device_type'],
       )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}status'],
@@ -1614,12 +1639,16 @@ class Device extends DataClass implements Insertable<Device> {
   final int id;
   final String name;
   final String deviceType;
+
+  /// 视频来源：'local' 表示本地摄像头，其他为流媒体 URL（RTSP/RTMP 等）。
+  final String source;
   final int status;
   final DateTime updatedAt;
   const Device({
     required this.id,
     required this.name,
     required this.deviceType,
+    required this.source,
     required this.status,
     required this.updatedAt,
   });
@@ -1629,6 +1658,7 @@ class Device extends DataClass implements Insertable<Device> {
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
     map['device_type'] = Variable<String>(deviceType);
+    map['source'] = Variable<String>(source);
     map['status'] = Variable<int>(status);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -1639,6 +1669,7 @@ class Device extends DataClass implements Insertable<Device> {
       id: Value(id),
       name: Value(name),
       deviceType: Value(deviceType),
+      source: Value(source),
       status: Value(status),
       updatedAt: Value(updatedAt),
     );
@@ -1653,6 +1684,7 @@ class Device extends DataClass implements Insertable<Device> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       deviceType: serializer.fromJson<String>(json['deviceType']),
+      source: serializer.fromJson<String>(json['source']),
       status: serializer.fromJson<int>(json['status']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -1664,6 +1696,7 @@ class Device extends DataClass implements Insertable<Device> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'deviceType': serializer.toJson<String>(deviceType),
+      'source': serializer.toJson<String>(source),
       'status': serializer.toJson<int>(status),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -1673,12 +1706,14 @@ class Device extends DataClass implements Insertable<Device> {
     int? id,
     String? name,
     String? deviceType,
+    String? source,
     int? status,
     DateTime? updatedAt,
   }) => Device(
     id: id ?? this.id,
     name: name ?? this.name,
     deviceType: deviceType ?? this.deviceType,
+    source: source ?? this.source,
     status: status ?? this.status,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -1689,6 +1724,7 @@ class Device extends DataClass implements Insertable<Device> {
       deviceType: data.deviceType.present
           ? data.deviceType.value
           : this.deviceType,
+      source: data.source.present ? data.source.value : this.source,
       status: data.status.present ? data.status.value : this.status,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -1700,6 +1736,7 @@ class Device extends DataClass implements Insertable<Device> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('deviceType: $deviceType, ')
+          ..write('source: $source, ')
           ..write('status: $status, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1707,7 +1744,8 @@ class Device extends DataClass implements Insertable<Device> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, deviceType, status, updatedAt);
+  int get hashCode =>
+      Object.hash(id, name, deviceType, source, status, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1715,6 +1753,7 @@ class Device extends DataClass implements Insertable<Device> {
           other.id == this.id &&
           other.name == this.name &&
           other.deviceType == this.deviceType &&
+          other.source == this.source &&
           other.status == this.status &&
           other.updatedAt == this.updatedAt);
 }
@@ -1723,12 +1762,14 @@ class DevicesCompanion extends UpdateCompanion<Device> {
   final Value<int> id;
   final Value<String> name;
   final Value<String> deviceType;
+  final Value<String> source;
   final Value<int> status;
   final Value<DateTime> updatedAt;
   const DevicesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.deviceType = const Value.absent(),
+    this.source = const Value.absent(),
     this.status = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -1736,6 +1777,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     this.id = const Value.absent(),
     required String name,
     required String deviceType,
+    this.source = const Value.absent(),
     this.status = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : name = Value(name),
@@ -1744,6 +1786,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Expression<int>? id,
     Expression<String>? name,
     Expression<String>? deviceType,
+    Expression<String>? source,
     Expression<int>? status,
     Expression<DateTime>? updatedAt,
   }) {
@@ -1751,6 +1794,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (deviceType != null) 'device_type': deviceType,
+      if (source != null) 'source': source,
       if (status != null) 'status': status,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -1760,6 +1804,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     Value<int>? id,
     Value<String>? name,
     Value<String>? deviceType,
+    Value<String>? source,
     Value<int>? status,
     Value<DateTime>? updatedAt,
   }) {
@@ -1767,6 +1812,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
       id: id ?? this.id,
       name: name ?? this.name,
       deviceType: deviceType ?? this.deviceType,
+      source: source ?? this.source,
       status: status ?? this.status,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1784,6 +1830,9 @@ class DevicesCompanion extends UpdateCompanion<Device> {
     if (deviceType.present) {
       map['device_type'] = Variable<String>(deviceType.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
     if (status.present) {
       map['status'] = Variable<int>(status.value);
     }
@@ -1799,6 +1848,7 @@ class DevicesCompanion extends UpdateCompanion<Device> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('deviceType: $deviceType, ')
+          ..write('source: $source, ')
           ..write('status: $status, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -3591,6 +3641,7 @@ typedef $$DevicesTableCreateCompanionBuilder =
       Value<int> id,
       required String name,
       required String deviceType,
+      Value<String> source,
       Value<int> status,
       Value<DateTime> updatedAt,
     });
@@ -3599,6 +3650,7 @@ typedef $$DevicesTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String> name,
       Value<String> deviceType,
+      Value<String> source,
       Value<int> status,
       Value<DateTime> updatedAt,
     });
@@ -3624,6 +3676,11 @@ class $$DevicesTableFilterComposer
 
   ColumnFilters<String> get deviceType => $composableBuilder(
     column: $table.deviceType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3662,6 +3719,11 @@ class $$DevicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -3692,6 +3754,9 @@ class $$DevicesTableAnnotationComposer
     column: $table.deviceType,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
 
   GeneratedColumn<int> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -3731,12 +3796,14 @@ class $$DevicesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String> deviceType = const Value.absent(),
+                Value<String> source = const Value.absent(),
                 Value<int> status = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => DevicesCompanion(
                 id: id,
                 name: name,
                 deviceType: deviceType,
+                source: source,
                 status: status,
                 updatedAt: updatedAt,
               ),
@@ -3745,12 +3812,14 @@ class $$DevicesTableTableManager
                 Value<int> id = const Value.absent(),
                 required String name,
                 required String deviceType,
+                Value<String> source = const Value.absent(),
                 Value<int> status = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => DevicesCompanion.insert(
                 id: id,
                 name: name,
                 deviceType: deviceType,
+                source: source,
                 status: status,
                 updatedAt: updatedAt,
               ),
