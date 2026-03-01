@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'network/api_client.dart';
 import 'network/auth_interceptor.dart';
+import 'network/user_storage.dart';
 import 'router/app_router.dart';
 import 'storage/database.dart';
 import '../features/alert/data/alert_repository.dart';
@@ -27,18 +28,32 @@ final tokenStorageProvider = Provider<TokenStorage>((ref) {
     return TokenStorage(ref.read(sharedPreferencesProvider));
 });
 
+/// 用户信息持久化存储。
+final userStorageProvider = Provider<UserStorage>((ref) {
+    return UserStorage(ref.read(sharedPreferencesProvider));
+});
+
 /// 本地 SQLite 数据库。
 final databaseProvider = Provider<AppDatabase>((ref) {
     return AppDatabase();
 });
 
 /// API 客户端，自动附带 JWT 认证。
+/// 注意：onUnauthorized 回调中不直接访问 userProfileProvider，避免循环依赖。
+/// userProfileProvider 会在下次读取时自动从存储中获取最新状态。
 final apiClientProvider = Provider<ApiClient>((ref) {
     final tokenStorage = ref.read(tokenStorageProvider);
+    final userStorage = ref.read(userStorageProvider);
     final router = ref.read(routerProvider);
     return ApiClient(
         tokenStorage: tokenStorage,
-        onUnauthorized: () => router.go('/login'),
+        onUnauthorized: () async {
+            // 清除存储，userProfileProvider 会在下次读取时自动更新状态
+            await tokenStorage.clear();
+            await userStorage.clear();
+            // 跳转到登录页
+            router.go('/login');
+        },
     );
 });
 
@@ -56,13 +71,84 @@ final routerProvider = Provider<GoRouter>((ref) {
     return createRouter(tokenStorage);
 });
 
+/// 用户信息状态。
+/// 注意：必须在 apiClientProvider 之前定义，以避免循环依赖。
+final userProfileProvider = StateNotifierProvider<UserProfileNotifier, UserProfile?>((ref) {
+    return UserProfileNotifier(
+        ref.read(userStorageProvider),
+        ref.read(authRepositoryProvider),
+        ref.read(tokenStorageProvider),
+    );
+});
+
 /// 认证仓库。
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
     return AuthRepository(
         apiClient: ref.read(apiClientProvider),
         tokenStorage: ref.read(tokenStorageProvider),
+        userStorage: ref.read(userStorageProvider),
     );
 });
+
+/// 用户信息状态管理器。
+class UserProfileNotifier extends StateNotifier<UserProfile?> {
+    final UserStorage _userStorage;
+    final AuthRepository _authRepository;
+    final TokenStorage _tokenStorage;
+
+    UserProfileNotifier(
+        this._userStorage,
+        this._authRepository,
+        this._tokenStorage,
+    ) : super(_userStorage.user) {
+        // 初始化时从本地存储加载用户信息
+        _loadFromStorage();
+        // 如果有 Token，尝试从服务器获取最新的用户信息
+        if (_tokenStorage.hasToken) {
+            _fetchProfileSilently();
+        }
+    }
+
+    /// 从本地存储加载用户信息。
+    void _loadFromStorage() {
+        state = _userStorage.user;
+    }
+
+    /// 静默从服务器获取用户信息（不抛出异常）。
+    Future<void> _fetchProfileSilently() async {
+        try {
+            final profile = await _authRepository.fetchProfile();
+            state = profile;
+        } catch (e) {
+            // 静默失败，保留本地存储的用户信息
+            // 如果本地也没有，则保持 null
+        }
+    }
+
+    /// 从服务器获取用户信息。
+    Future<void> fetchProfile() async {
+        try {
+            final profile = await _authRepository.fetchProfile();
+            state = profile;
+        } catch (e) {
+            // 如果获取失败，清除状态
+            state = null;
+            rethrow;
+        }
+    }
+
+    /// 清除用户信息。
+    Future<void> clear() async {
+        await _userStorage.clear();
+        state = null;
+    }
+
+    /// 从存储重新加载用户信息。
+    /// 当存储被外部清除时，调用此方法更新状态。
+    void reloadFromStorage() {
+        state = _userStorage.user;
+    }
+}
 
 /// 预警记录仓库。
 final alertRepositoryProvider = Provider<AlertRepository>((ref) {

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../config/app_config.dart';
 import 'api_exception.dart';
@@ -14,15 +15,19 @@ class ApiClient {
     /// 创建 API 客户端。
     ///
     /// [tokenStorage] Token 存储实例。
-    /// [baseUrl] API 基础地址，默认使用 [AppConfig.apiBaseUrl]。
+    /// [baseUrl] API 基础地址，默认使用 [AppConfig.currentApiBaseUrl]。
     /// [onUnauthorized] 收到 401 时的回调。
     ApiClient({
         required this.tokenStorage,
         String? baseUrl,
         void Function()? onUnauthorized,
     }) {
+        final finalBaseUrl = baseUrl ?? AppConfig.currentApiBaseUrl;
+        if (kDebugMode) {
+            debugPrint('🔗 API Client 初始化，BaseURL: $finalBaseUrl');
+        }
         _dio = Dio(BaseOptions(
-            baseUrl: baseUrl ?? AppConfig.apiBaseUrl,
+            baseUrl: finalBaseUrl,
             connectTimeout: const Duration(seconds: 10),
             receiveTimeout: const Duration(seconds: 30),
             contentType: Headers.jsonContentType,
@@ -31,6 +36,16 @@ class ApiClient {
             tokenStorage: tokenStorage,
             onUnauthorized: onUnauthorized,
         ));
+        // 添加日志拦截器（仅在 debug 模式下）
+        if (kDebugMode) {
+            _dio.interceptors.add(LogInterceptor(
+                requestBody: true,
+                responseBody: true,
+                error: true,
+                requestHeader: true,
+                responseHeader: false,
+            ));
+        }
     }
 
     /// 发送 GET 请求。
@@ -87,6 +102,14 @@ class ApiClient {
     }
 
     ApiException _handleError(DioException e) {
+        if (kDebugMode) {
+            debugPrint('❌ API 请求失败: ${e.type}');
+            debugPrint('   请求 URL: ${e.requestOptions.uri}');
+            debugPrint('   错误信息: ${e.message}');
+            if (e.response != null) {
+                debugPrint('   响应状态码: ${e.response?.statusCode}');
+            }
+        }
         switch (e.type) {
             case DioExceptionType.connectionTimeout:
             case DioExceptionType.sendTimeout:
@@ -95,8 +118,10 @@ class ApiClient {
                     message: '请求超时，请检查网络连接',
                 );
             case DioExceptionType.connectionError:
-                return const ApiException(
-                    message: '网络连接失败，请检查网络设置',
+                return ApiException(
+                    message: '网络连接失败，请检查网络设置\n'
+                        '调试信息: ${e.message ?? "未知错误"}\n'
+                        '请求地址: ${e.requestOptions.uri}',
                 );
             case DioExceptionType.badResponse:
                 final statusCode = e.response?.statusCode;

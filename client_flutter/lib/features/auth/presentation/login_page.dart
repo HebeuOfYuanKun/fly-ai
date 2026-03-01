@@ -40,6 +40,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 _usernameController.text.trim(),
                 _passwordController.text,
             );
+            // 登录成功后，用户信息已自动获取并保存到 UserStorage
+            // UserProfileNotifier 会自动更新状态
             if (mounted) {
                 context.go('/home');
             }

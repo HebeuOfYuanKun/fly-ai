@@ -4,24 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import '../inference/default_model.dart';
 import '../inference/tflite_engine.dart';
-
-/// COCO 数据集 80 类标签（Benchmark 用）。
-const List<String> _cocoLabels = [
-    'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train',
-    'truck', 'boat', 'traffic light', 'fire hydrant', 'stop sign',
-    'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow',
-    'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella', 'handbag',
-    'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball', 'kite',
-    'baseball bat', 'baseball glove', 'skateboard', 'surfboard',
-    'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon',
-    'bowl', 'banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot',
-    'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch', 'potted plant',
-    'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote',
-    'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink',
-    'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear',
-    'hair drier', 'toothbrush',
-];
 
 const int _warmupIterations = 5;
 const int _benchmarkIterations = 50;
@@ -91,11 +75,7 @@ class _BenchmarkPageState extends State<BenchmarkPage> {
         });
 
         try {
-            final config = ModelConfig(
-                modelPath: 'models/yolov8n.tflite',
-                labels: _cocoLabels,
-                inputSize: 640,
-            );
+            final config = DefaultModelConfig.getDefaultYolov8nConfig();
             await _engine.loadModel(config);
 
             setState(() => _statusText = '正在生成测试图像...');
